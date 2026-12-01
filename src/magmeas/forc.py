@@ -10,9 +10,6 @@ from magmeas.sweep import Sweep
 class FORC(Sweep):
     """Class for analysing magnetometric data of FORC measurements."""
 
-    def __init__(self, datfile, read_method="auto"):
-        super().__init__(datfile, read_method="auto")
-
     def segments(self, prominence=5e3):
         """
         Get indices of segmentation points. Segmentation point 0 occurs
@@ -39,7 +36,7 @@ class FORC(Sweep):
         apeaks = np.sort(np.append(ppeaks, npeaks))
         return apeaks
 
-    def forc_grid(self, demag_correction=False, prominence=5e3):
+    def forc_grid(self, demag_correction=True, prominence=5e3):
         """
         Extract grid of magnetic fields, reversal fields and magnetisations
         from the FORC-measurement.
@@ -124,7 +121,7 @@ class FORC(Sweep):
 
         return h_grid, h_r_grid, m_grid
 
-    def forc_dist(self, SF, demag_correction=True, prominence=5e3):
+    def forc_dist(self, SF, overwrite=True, demag_correction=True, prominence=5e3):
         """
         Calculate the transformed coordinates H_c and H_i as well as the
         FORC distribution. Takes a grid of (2*SF+1)**2 measurement points from
@@ -139,6 +136,11 @@ class FORC(Sweep):
             distribution. The number of points contributing to a point in the
             FORC distribution is a square grid with a side length of (2*SF+1)
             measurement points.
+        overwrite: BOOL, optional
+            Whether to assign the calculated values to self, possibly overwriting
+            already existing entries with the keys 'FORC_Hc', 'FORC_Hi' and
+            'FORC_distribution'.
+            Default is True.
         demag_correction: BOOL, optional
             Whether to correct the magnetic field for Demagnetisation.
             The default is True.
@@ -197,5 +199,11 @@ class FORC(Sweep):
         # calculate coordinate transformation from (H, H_r) to (H_c, H_i)
         H_c = np.abs((hr - h) / 2)
         H_i = (hr + h) / 2
+
+        if overwrite:
+            self["FORC_Hc"] = H_c
+            self["FORC_Hi"] = H_i
+            self["FORC_distribution"] = rho
+            self["Smoothing_Factor"] = SF
 
         return H_c, H_i, rho
