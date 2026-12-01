@@ -28,7 +28,9 @@ def read_PPMS(filepath):
     # figure out in which line actual CSV-like data starts for later import
     head_length = s[: s.find("[Data]")].count("\n") + 1
     # import measurement data
-    df = pd.read_csv(filepath, skiprows=head_length, encoding="cp1252")
+    df = pd.read_csv(
+        filepath, skiprows=head_length, encoding="cp1252", dtype={"Comment": str}
+    )
     # extract magnetic moment
     # first, let's find the unit of the magnetic moment
     for col in df.columns:
