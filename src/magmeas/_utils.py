@@ -33,7 +33,7 @@ def rextract(superstr, startsub, endsub):
     return superstr[startind + len(startsub) : endind]
 
 
-def _arg_processing(sweep, arg):
+def _process_plot_args(sweep, arg):
     """Doe some internal processing to return the values to plot."""
     if isinstance(arg, me.Entity | u.Quantity | np.ndarray | list):
         return arg

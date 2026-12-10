@@ -5,7 +5,7 @@ import mammos_units as u
 import matplotlib.pyplot as plt
 from mammos_analysis.demag import demag_cuboid
 
-from magmeas._utils import _arg_processing
+from magmeas._utils import _process_plot_args
 
 
 class Sweep(me.EntityCollection):
@@ -505,7 +505,7 @@ class Sweep(me.EntityCollection):
         if len(args) == 0:
             raise Exception("No values to plot were given, nothing to do.")
         elif len(args) == 1:
-            y = _arg_processing(self, args[0])
+            y = _process_plot_args(self, args[0])
             if isinstance(y, me.Entity):
                 ax.plot(y.q[start:end], **kwargs)
                 ax.set_ylabel(y.axis_label)
@@ -515,7 +515,7 @@ class Sweep(me.EntityCollection):
             else:
                 ax.plot(y[start:end], **kwargs)
         elif len(args) == 2:
-            x, y = (_arg_processing(self, arg) for arg in args)
+            x, y = (_process_plot_args(self, arg) for arg in args)
             if isinstance(x, me.Entity):
                 ax.set_xlabel(x.axis_label)
                 x = x.q
