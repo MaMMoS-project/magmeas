@@ -119,10 +119,10 @@ def _process_calc_args(
                 )
     if all([sweep.get_entity_key(label) is None for label in required_labels]):
         raise AttributeError(
-            "No entity which had any of the required ontology labels could be "
-            + f"found in the current {type(sweep).__name__}-object. "
-            + "Please read the documentation, provide the appropriate "
-            + "entities and try again."
+            "No entity which had any of the required ontology labels "
+            + f"{required_labels} could be found in the current "
+            + f"{type(sweep).__name__}-object. Please read the documentation, "
+            + "provide the appropriate entities and try again."
         )
 
     output = None
