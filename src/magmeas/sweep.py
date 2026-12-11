@@ -278,7 +278,7 @@ class Sweep(me.EntityCollection):
 
         self["H"] = me.Entity("InternalMagneticField", H_ext.q - M.q * D.q, "A/m")
 
-    def calc_B(self, **kwargs):
+    def calc_B(self, *args, **kwargs):
         r"""
         Calculate MagneticFluxDensity and assign it to self with the key 'B'.
         For this, self must contain one (and only one) Entity which has the
@@ -288,10 +288,10 @@ class Sweep(me.EntityCollection):
         - an Entity with the ontology_label 'MagneticPolarisation'
 
         If more than one variant would be possible, only one will be chosen. The
-        choice will fall on the option higher in the list above. If the thus
-        chosen option is satisfied by more than one Entity contained in self,
-        the calculation will be canceled as the ambiguity cannot be fixed
-        automatically (e.g. two Entities have the ontology_label 'Magnetization').
+        choice will fall on the option higher in the list above or the one that
+        was specified. This can be done by passing the key of the entity to use
+        as an argument to this method. This can also be used to resolve any
+        ambiguity if more than one entity in self satisfy the requirements above.
         Optionally, the needed Entities from the list above can be given as
         keyword arguments of this function to provide them for this calculation.
         They will then be assigned to self and the same logic as before is
@@ -308,6 +308,9 @@ class Sweep(me.EntityCollection):
 
         Parameters
         ----------
+        args: STR, optional
+            Arguments that are expected to be keys of entities in self which
+            shall be used for the demagnetisation correction.
         kwargs: ENTITY, optional
             Keyword arguments that will be assigned to self and possibly
             contribute to the calculation of B if they are relevant.
@@ -316,51 +319,29 @@ class Sweep(me.EntityCollection):
         -------
         None
         """
-        field_key = self.get_entity_key("InternalMagneticField")
-        if field_key is None:
-            raise AttributeError(
-                "No entity with the ontology_label 'InternalMagneticField' could be "
-                + "found in self. Please provide a InternalMagneticField first and try "
-                + "again."
-            )
-        if isinstance(field_key, list):
-            raise AttributeError(
-                "More than one entity with the ontology_label 'InternalMagneticField' "
-                + "could be found in self. Please provide only one. The entities "
-                + f"found were {field_key}."
-            )
-
-        for key, value in kwargs.items():
-            if isinstance(value, me.Entity):
-                self[key] = value
-            else:
-                raise TypeError(
-                    f"The type of the kwarg ´{key}´ was {type(value)}, which is not "
-                    + "allowed for this method. Please only pass kwargs of type "
-                    + "mammos_entity.Entity to this method."
+        M = _process_calc_args(
+            self,
+            ("Magnetization", "MagneticPolarisation"),
+            None,
+            {
+                "MagneticPolarisation": lambda e: me.Entity(
+                    "Magnetization",
+                    e.q / u.constants.mu0,
+                    "A / m",
                 )
+            },
+            args,
+            **kwargs,
+        )
+        H = _process_calc_args(
+            self,
+            ["InternalMagneticField"],
+            None,
+            None,
+            args,
+        )
 
-        magn_key = self.get_entity_key("Magnetization")
-        pol_key = self.get_entity_key("MagneticPolarisation")
-        if isinstance(magn_key, str):
-            self["B"] = me.Entity(
-                "MagneticFluxDensity",
-                u.constants.mu0 * (self[field_key].q + self[magn_key].q),
-                "T",
-            )
-        elif isinstance(pol_key, str):
-            self["B"] = me.Entity(
-                "MagneticFluxDensity",
-                u.constants.mu0 * self[field_key].q + self[pol_key].q,
-                "T",
-            )
-        else:
-            raise AttributeError(
-                "No suitable sample information "
-                + "(InternalMagneticField & (Magnetization | MagneticPolarisation)) "
-                + "could be found within self. Please provide sufficient information "
-                + "for the calculation of B, see the docstring and try again."
-            )
+        self["B"] = me.Entity("MagneticFluxDensity", u.constants.mu0 * (H + M), "T")
 
     def plot(
         self,
