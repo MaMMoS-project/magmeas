@@ -65,7 +65,7 @@ def _process_plot_args(sweep, arg):
 
 
 def _process_calc_args(
-    sweep, required_labels, conditions=None, conversions=None, *args, **kwargs
+    sweep, required_labels, conditions=None, conversions=None, args=None, **kwargs
 ):
     """Prepare data used for a calculation.
 
@@ -74,24 +74,26 @@ def _process_calc_args(
     sweep: SWEEP-like
         The Sweep-like object for which the needed entity is going to be
         extracted.
-    requirements: TUPLE[STR | TUPLE]
+    required_labels: TUPLE[STR]
         A tuple of the ontology labels for which entities are looked up in sweep.
-        Can also contain another tuple, which then can contain several
-        alternative ontology labels. The order in requirements will determine,
-        which entity is used if several ontology labels can be found sweep. The
-        first will be picked.
+        The order in requirements will determine, which entity is used if several
+        ontology labels can be found. The first will be picked.
     conditions: NONE | DICT{STR: CALLABLE}, optional
         None or a dictionary of conditions that need to be satisfied by the
-        entities which have been found.
+        entities which have been found. Output of callable conditions is true
+        when condition is fulfilled.
         Default is None.
     conversions: NONE | DICT{STR: CALLABLE}, optional
         None or a dictionary of conversion functions, which will somehow change
         the found entity before returning their output.
         Default is None.
-    args: LIST[STR], optional
+    args: NONE | LIST[STR], optional
         Optional arguments that can be passed to this function. They are assumed
         to be the keys for entities in sweep. This is used to determine which
         entity to use when several of them contain a required ontology label.
+        A key in args can also be used to pick the specific entity to choose if
+        more than one entity with an ontology_label in required_labels are
+        present in sweep. This can overwrite the order in required_labels.
     kwargs: DICT{STR: ENTITY}, optional
         Keyword arguments which contain entities that will be assigned to sweep
         and the respective keys used for this assignement.
@@ -100,46 +102,69 @@ def _process_calc_args(
         for key, value in kwargs.items():
             sweep[key] = value
 
-    if args:
+    if args is not None:
         if any([arg not in sweep for arg in args]):
             raise AttributeError(
                 f"The key(s) {[arg for arg in args if arg not in sweep]} could "
-                + f"not be found in the current {type(sweep).__name__} object."
+                + f"not be found in the current {type(sweep).__name__}-object. "
+                + "Please only use keys that are present and try again."
             )
         else:
-            arg_labels = [sweep[arg].ontology_label for arg in args]
-            if len(set(arg_labels)) != len(arg_labels):
+            arg_labels = {sweep[arg].ontology_label: arg for arg in args}
+            if len(set(arg_labels)) != len(set(args)):
                 raise AttributeError(
-                    "Some entities specified with by the keys given as arguments "
+                    "Some entities specified by the keys given as arguments "
                     + "have the same ontology_label. This is not allowed. "
                     + "Please resolve this ambiguity and try again."
                 )
+    if all([sweep.get_entity_key(label) is None for label in required_labels]):
+        raise AttributeError(
+            "No entity which had any of the required ontology labels could be "
+            + f"found in the current {type(sweep).__name__}-object. "
+            + "Please read the documentation, provide the appropriate "
+            + "entities and try again."
+        )
 
-    for label in required_labels:
-        if isinstance(label, str):
+    output = None
+    if args is not None:
+        for k, v in arg_labels.items():
+            if k in required_labels:
+                output = sweep[v]
+    if output is None:
+        for label in required_labels:
             label_key = sweep.get_entity_key(label)
-            if label_key is None:
-                raise AttributeError(
-                    f"No entity with the ontology_label {label} could be found "
-                    + f"in the current {type(sweep).__name__}-object. "
-                    + "Please read the documentation, provide the appropriate "
-                    + "enttities and try again."
-                )
-            elif isinstance(label_key, list) and not args:
-                raise AttributeError(
-                    f"Several entities with the ontology_label {label} were "
-                    + f"found in the current {type(sweep).__name__}-object, "
-                    + "but no keys were given as an argument to resolve this "
-                    + "ambiguity. Please specify which entity with the "
-                    + f"ontology_label {label} shall be used or make sure that "
-                    + "only one of them is present and try again."
-                )
-            elif isinstance(label_key, list) and label not in arg_labels:
-                raise AttributeError(
-                    f"Several entities with the ontology_label {label} were "
-                    + f"found in the current {type(sweep).__name__}-object, "
-                    + "but none of the keys given as an argument was able to "
-                    + "resolve this ambiguity. Please specify which entity with "
-                    + f"the ontology_label {label} shall be used or make sure "
-                    + "that only one of them is present and try again."
-                )
+            if isinstance(label_key, list) and args is not None and label in arg_labels:
+                output = sweep[arg_labels[label]]
+                break
+            elif isinstance(label_key, str):
+                output = sweep[label_key]
+                break
+
+    if output is None:
+        raise AttributeError(
+            "Some of the required ontology labels could be found in the "
+            + f"{type(sweep).__name__}-object, but but for all of them there "
+            + "was more than one. None of those ambiguities "
+            + "could be resolved with additional keys passed as arguments."
+            + "Please make sure that only one entity contains any of the "
+            + "required ontology labels or resolve this ambiguity by passing "
+            + "keys specifying which entity to use as an argument and try again."
+        )
+
+    if (
+        conditions is not None
+        and output.ontology_label in conditions
+        and not conditions[output.ontology_label](output)
+    ):
+        raise Exception(
+            "The condition for entities with the ontology_label "
+            + f"{output.ontology_label} was not fulfilled by the found entity: "
+            + f"{output}\nPlease refer to the documentation, make sure that all "
+            + "the necessary conditions are met and that the right entity was "
+            + "found and try again."
+        )
+
+    if conversions is not None and output.ontology_label in conversions:
+        output = conversions[output.ontology_label](output)
+
+    return output
