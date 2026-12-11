@@ -100,6 +100,13 @@ def _process_calc_args(
     """
     if kwargs:
         for key, value in kwargs.items():
+            if not isinstance(value, me.Entity):
+                raise TypeError(
+                    f"The value with the key {key} was not of the type "
+                    + "mammos_entity.Entity, which is currently not allowed. "
+                    + "Please only pass Entity objects as the value of "
+                    + "keyword arguments and try again."
+                )
             sweep[key] = value
 
     if args is not None:
